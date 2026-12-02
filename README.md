@@ -8,7 +8,7 @@
 
 \## 能做什么
 
-
+\- 有 Content-Length 时按声明长度读取，不依赖服务器关闭连接
 
 \- 对任意 host + path 发 GET 请求（仅 HTTP，80 端口）
 
@@ -17,6 +17,8 @@
 \- 解析响应：状态码、响应头（字典）、正文
 
 \- 解码 `Transfer-Encoding: chunked` 的分块正文
+
+\- 支持任意方法（GET / POST…），可携带请求体并自动计算 Content-Length
 
 
 
@@ -40,9 +42,9 @@
 
 |---|---|
 
-| `build\_request(host, path)` | 拼出一个 HTTP/1.1 GET 请求的完整文本 |
+| `build_request(host, path, method="GET", body=None)` | 拼出完整请求字节 |
 
-| `fetch(host, path)` | 建立连接、发送请求、读到连接关闭，返回原始响应字节 |
+| `fetch(host, path, method="GET", body=None)` | 连接、发送、按长度读取 |
 
 | `parse\_response(data)` | 把原始字节拆成 (状态码, 头字典, 正文) |
 
@@ -58,7 +60,7 @@
 
 
 
-\## 三个关键决策
+\## 四个关键决策
 
 
 
@@ -68,13 +70,14 @@
 
 3\. \*\*头的值存成列表而不是字符串\*\* —— 
 
+4\. \*\*Content-Length 用字节数而不是字符数** —— `len("张三")` 是 2,但 UTF-8 编码后是 6 字节。报错长度会让服务器读不完整，剩下的字节被当成下一个请求的开头。
 
 
 \## 已知限制
 
+\- chunked 响应仍依赖服务器关闭连接来判定结束
 
-
-\- 端口写死 80，无法访问 HTTPS 站点 最常见的限制，一句话说清。今天所有真实网站基本都要求 HTTPS，所以这个客户端实际上只能访问极少数站点
+\- 端口写死 80，无法访问 HTTPS 站点 
 
 \- 只支持 GET build\_request 里 GET 是硬编码的
 
@@ -93,7 +96,6 @@ python http\_client.py
 
 \## 我还没真懂的地方
 
-\- 容易搞混拆分后的内容
 
 \- 不知道为什么建立连接时用create\_connection()
 
