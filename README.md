@@ -27,11 +27,7 @@
 
 \## 不能做什么
 
-
-
 \- 不支持 HTTPS（需要 TLS，本版本未实现）
-
-\- 不支持 POST / PUT 等方法
 
 \- 不处理 gzip 压缩
 
@@ -45,7 +41,7 @@
 
 |---|---|
 
-| `build_request(host, path, method="GET", body=None)` | 拼出完整请求字节 |
+| `build_request(host, path, method="GET", body=None,timeout=10, port=80)` | 拼出完整请求字节 |
 
 | `fetch(host, path, method="GET", body=None)` | 连接、发送、按长度读取 |
 
@@ -59,10 +55,12 @@
 
 \## 一次请求的完整往返
 
-
-
-拼请求 -> 建立连接 -> 发送请求  -> 接收原始响应字节 -> 将内容切为三段:状态码,头字典,正文 -> 解析头 -> 看看有没有chunked -> 剥掉分块,返回真正的正文
-
+拼请求 → 建立连接 → 发送 → 循环 recv 拿到原始字节
+→ 按 \r\n\r\n 切成 head / sep / body
+→ 从 head 第一行拆出状态码
+→ 从 head 其余行拆出头字典
+→ 看头里有没有 Transfer-Encoding: chunked
+→ 有就 dechunk，没有就直接用 body
 
 
 \## 关键决策
@@ -73,7 +71,7 @@
 
 2\. \*\*头用 `latin-1` 解码而不是 `utf-8`\*\* —— latin-1可以识别任意字节
 
-3\. \*\*头的值存成列表而不是字符串\*\* —— 
+3\. \*\*头的值存成列表而不是字符串\*\* —— `Set-Cookie` 这类头会重复出现，用普通字典赋值会让后一个覆盖前一个，导致 cookie 丢失。
 
 4\. \*\*Content-Length 用字节数而不是字符数** —— `len("张三")` 是 2,但 UTF-8 编码后是 6 字节。报错长度会让服务器读不完整，剩下的字节被当成下一个请求的开头。
 
@@ -86,8 +84,6 @@
 \- chunked 响应仍依赖服务器关闭连接来判定结束
 
 \- 端口写死 80，无法访问 HTTPS 站点 
-
-\- 只支持 GET build\_request 里 GET 是硬编码的
 
 
 \## 怎么运行
